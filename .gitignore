@@ -1,0 +1,8 @@
+# Regenerable OCR intermediate (large, rebuilt by scripts/convert.sh)
+output/*/ocr.pdf
+output/
+books/
+__pycache__/
+*.pyc
+
+.claude/
