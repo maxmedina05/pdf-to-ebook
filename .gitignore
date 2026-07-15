@@ -5,4 +5,10 @@ books/
 __pycache__/
 *.pyc
 
+# Web app runtime + build
+data/
+web-ui/node_modules/
+web-ui/dist/
+.venv/
+
 .claude/

@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+python-multipart
+ocrmypdf
+markdown-it-py

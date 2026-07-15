@@ -1,0 +1,13 @@
+services:
+  pdf-to-ebook:
+    build: .
+    ports:
+      # Local-only bind: the app has no auth.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Outputs visible on the host under data/jobs/<job-id>/
+      - ./data:/data
+    restart: unless-stopped
+    # OCR is CPU-bound and uses all available cores; uncomment to cap:
+    # cpus: "4"
+    # mem_limit: 4g

@@ -1,0 +1,14 @@
+.git
+.gitignore
+.claude
+data
+output
+books
+web-ui/node_modules
+web-ui/dist
+__pycache__
+*.pyc
+.venv
+Dockerfile
+docker-compose.yml
+README.md

@@ -1,11 +1,53 @@
 # book-library
 
 Turns scanned PDF books into reflowable `.epub`/`.mobi` for the Kindle app.
+Use it as a local web app (Docker or dev servers) or straight from the CLI.
 
 Pipeline: OCR (`ocrmypdf`/Tesseract) → cleaned Markdown → HTML → `.epub`/`.mobi` (`calibre`).
 Going through Markdown instead of feeding the scanned PDF straight into calibre gives
 control over de-hyphenation, running-header/page-number removal, and chapter/heading
 detection — raw PDF-to-EPUB conversion of an OCR'd scan otherwise keeps that junk inline.
+
+## Web app (Docker)
+
+```bash
+docker compose up --build
+```
+
+Open http://127.0.0.1:8000 — drop in a PDF, pick the language, optionally set
+title/author, and download the EPUB/MOBI when the stage checklist finishes.
+Outputs also land on the host under `data/jobs/<job-id>/`.
+
+Notes:
+
+- The image is ~2.5–3 GB (calibre drags in Qt). First build takes a while.
+- One conversion runs at a time; submitting a second returns "a job is already
+  running". OCR uses all cores — give Docker ≥4 CPUs / 4 GB for comfort.
+- Jobs are in-memory only: restarting the container clears `data/jobs/` and
+  loses a running job. Download (or copy from `data/jobs/`) anything you want
+  to keep.
+- The port is bound to `127.0.0.1` on purpose — the app has no auth.
+
+## Web app (local dev)
+
+Backend (needs the CLI requirements below installed, plus Python deps):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn server.main:app --reload --port 8000
+```
+
+Frontend with hot reload (proxies `/api` to :8000):
+
+```bash
+npm --prefix web-ui install
+npm --prefix web-ui run dev     # http://localhost:5173
+```
+
+The server invokes the same `scripts/` as the CLI; it also fixes two CLI
+quirks in its own layer: calibre gets a real ISO 639-1 code (`spa` → `es`,
+not `sp`), and each job gets its own directory so same-named uploads can't
+overwrite each other.
 
 ## Requirements
 
