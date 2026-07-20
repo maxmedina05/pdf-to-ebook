@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
+import { probeMetadata } from "../api";
 import type { Language } from "../types";
 
 interface Props {
   languages: Language[];
   file: File | null;
   submitting: boolean;
-  onSubmit: (lang: string, title: string, author: string, formats: string[]) => void;
+  onSubmit: (
+    lang: string,
+    title: string,
+    author: string,
+    publisher: string,
+    pubdate: string,
+    tags: string,
+    formats: string[],
+  ) => void;
 }
 
 const FORMAT_OPTIONS = [
@@ -25,7 +34,12 @@ export default function OptionsForm({ languages, file, submitting, onSubmit }: P
   const [lang, setLang] = useState("spa");
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
+  const [publisher, setPublisher] = useState("");
+  const [pubdate, setPubdate] = useState("");
+  const [tags, setTags] = useState("");
   const [touchedTitle, setTouchedTitle] = useState(false);
+  const [authorSuggestions, setAuthorSuggestions] = useState<string[]>([]);
+  const [probing, setProbing] = useState(false);
   const [formats, setFormats] = useState<string[]>(["epub", "azw3"]);
 
   function toggleFormat(key: string) {
@@ -45,12 +59,52 @@ export default function OptionsForm({ languages, file, submitting, onSubmit }: P
     if (!file && !touchedTitle) setTitle("");
   }, [file, touchedTitle]);
 
+  // Auto-detect metadata when a file is dropped. Suggestions only prefill
+  // empty fields, so anything the user already typed is preserved.
+  useEffect(() => {
+    if (!file) {
+      setAuthorSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    setProbing(true);
+    probeMetadata(file, lang)
+      .then((meta) => {
+        if (cancelled) return;
+        setAuthorSuggestions(meta.authors);
+        setAuthor((cur) => cur || meta.authors[0] || "");
+        setPublisher((cur) => cur || meta.publisher || "");
+        setPubdate((cur) => cur || meta.year || "");
+        setTags((cur) => cur || meta.subjects.join(", "));
+        if (meta.title) setTitle((cur) => (touchedTitle ? cur : meta.title!));
+      })
+      .catch(() => {
+        // detection is best-effort; leave the fields for manual entry
+      })
+      .finally(() => {
+        if (!cancelled) setProbing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Re-probe only on a new file, not on every language tweak.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
+
   return (
     <form
       className="options"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(lang, title.trim(), author.trim(), formats);
+        onSubmit(
+          lang,
+          title.trim(),
+          author.trim(),
+          publisher.trim(),
+          pubdate.trim(),
+          tags.trim(),
+          formats,
+        );
       }}
     >
       <div className="fields">
@@ -81,8 +135,50 @@ export default function OptionsForm({ languages, file, submitting, onSubmit }: P
           <input
             type="text"
             value={author}
-            placeholder="Author name"
+            placeholder={probing ? "Detecting…" : "Author name"}
             onChange={(e) => setAuthor(e.target.value)}
+          />
+        </label>
+        {authorSuggestions.length > 0 && (
+          <div className="suggestions">
+            <span>Suggestions:</span>
+            {authorSuggestions.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={`chip${name === author ? " chip-active" : ""}`}
+                onClick={() => setAuthor(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <label>
+          Publisher <span className="optional">optional</span>
+          <input
+            type="text"
+            value={publisher}
+            placeholder="Publisher"
+            onChange={(e) => setPublisher(e.target.value)}
+          />
+        </label>
+        <label>
+          Year <span className="optional">optional</span>
+          <input
+            type="text"
+            value={pubdate}
+            placeholder="Publication year"
+            onChange={(e) => setPubdate(e.target.value)}
+          />
+        </label>
+        <label>
+          Tags <span className="optional">optional</span>
+          <input
+            type="text"
+            value={tags}
+            placeholder="Comma-separated"
+            onChange={(e) => setTags(e.target.value)}
           />
         </label>
       </div>

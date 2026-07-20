@@ -35,12 +35,22 @@ export default function App() {
   }, [job]);
 
   const submit = useCallback(
-    async (lang: string, title: string, author: string, formats: string[]) => {
+    async (
+      lang: string,
+      title: string,
+      author: string,
+      publisher: string,
+      pubdate: string,
+      tags: string,
+      formats: string[],
+    ) => {
       if (!file) return;
       setSubmitting(true);
       setBanner(null);
       try {
-        setJob(await createJob({ file, lang, title, author, formats }));
+        setJob(
+          await createJob({ file, lang, title, author, publisher, pubdate, tags, formats }),
+        );
       } catch (err) {
         setBanner(err instanceof Error ? err.message : "Upload failed");
       } finally {

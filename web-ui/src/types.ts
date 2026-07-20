@@ -26,3 +26,11 @@ export interface Language {
   iso: string;
   label: string;
 }
+
+export interface MetaCandidates {
+  authors: string[];
+  title: string | null;
+  publisher: string | null;
+  year: string | null;
+  subjects: string[];
+}

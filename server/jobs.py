@@ -43,6 +43,9 @@ class Job:
     tesseract_lang: str
     iso_lang: str
     author: str | None
+    publisher: str | None
+    pubdate: str | None
+    tags: str | None
     job_dir: Path
     state: str = "queued"
     stage: int = 1
@@ -115,6 +118,9 @@ def create_job(
     iso_lang: str,
     title: str | None,
     author: str | None,
+    publisher: str | None,
+    pubdate: str | None,
+    tags: str | None,
     formats: list[str],
 ) -> Job:
     job_id = uuid.uuid4().hex[:12]
@@ -126,6 +132,9 @@ def create_job(
         tesseract_lang=tesseract_lang,
         iso_lang=iso_lang,
         author=author or None,
+        publisher=publisher or None,
+        pubdate=pubdate or None,
+        tags=tags or None,
         job_dir=data_dir / "jobs" / job_id,
         formats=formats,
     )
@@ -143,7 +152,8 @@ async def _run(job: Job) -> None:
     job.ocr_total = await pipeline.pdf_page_count(job.job_dir / "upload.pdf")
 
     commands = pipeline.stage_commands(
-        job.job_dir, job.tesseract_lang, job.iso_lang, job.title, job.author, job.formats
+        job.job_dir, job.tesseract_lang, job.iso_lang, job.title, job.author,
+        job.publisher, job.pubdate, job.tags, job.formats
     )
 
     for index, cmd in enumerate(commands):

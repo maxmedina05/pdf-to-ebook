@@ -47,6 +47,9 @@ def stage_commands(
     iso_lang: str,
     title: str,
     author: str | None,
+    publisher: str | None,
+    pubdate: str | None,
+    tags: str | None,
     formats: list[str],
 ) -> list[list[str]]:
     upload = job_dir / "upload.pdf"
@@ -71,6 +74,13 @@ def stage_commands(
     if author:
         meta += ["--authors", author]
         base_meta += ["--authors", author]
+    # Extra metadata rides on the HTML build; the EPUB-derived AZW3 inherits it.
+    if publisher:
+        meta += ["--publisher", publisher]
+    if pubdate:
+        meta += ["--pubdate", pubdate]
+    if tags:
+        meta += ["--tags", tags]
 
     def build_cmd(fmt: str) -> list[str]:
         # AZW3 is repacked from the EPUB; every other format is built from HTML.

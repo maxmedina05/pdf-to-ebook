@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import os
-import shutil
+import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import jobs, langs, pipeline
+from . import jobs, langs, metadata, pipeline
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data")).resolve()
 WEB_DIST = Path(__file__).resolve().parent.parent / "web-ui" / "dist"
@@ -35,12 +35,34 @@ def languages() -> list[dict[str, str]]:
     return langs.installed_languages()
 
 
+@app.post("/api/probe")
+async def probe_metadata(
+    file: UploadFile,
+    lang: str = Form("spa"),
+) -> dict:
+    """Best-effort metadata suggestions for a freshly dropped PDF."""
+    if langs.iso_for(lang) is None:
+        lang = "spa"
+    with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
+        magic = await file.read(5)
+        if magic[:5] != b"%PDF-":
+            raise HTTPException(400, "Not a PDF file")
+        tmp.write(magic)
+        while chunk := await file.read(1 << 20):
+            tmp.write(chunk)
+        tmp.flush()
+        return await metadata.probe(Path(tmp.name), file.filename or "book.pdf", lang)
+
+
 @app.post("/api/jobs", status_code=201)
 async def create_job(
     file: UploadFile,
     lang: str = Form(...),
     title: str | None = Form(None),
     author: str | None = Form(None),
+    publisher: str | None = Form(None),
+    pubdate: str | None = Form(None),
+    tags: str | None = Form(None),
     formats: str = Form(...),
 ) -> dict:
     iso = langs.iso_for(lang)
@@ -65,6 +87,9 @@ async def create_job(
         iso_lang=iso,
         title=(title or "").strip() or None,
         author=(author or "").strip() or None,
+        publisher=(publisher or "").strip() or None,
+        pubdate=(pubdate or "").strip() or None,
+        tags=(tags or "").strip() or None,
         formats=selected,
     )
     with (job.job_dir / "upload.pdf").open("wb") as out:
