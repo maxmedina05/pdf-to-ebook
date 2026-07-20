@@ -22,6 +22,7 @@ export interface CreateJobInput {
   lang: string;
   title?: string;
   author?: string;
+  formats: string[];
 }
 
 export async function createJob(input: CreateJobInput): Promise<Job> {
@@ -30,6 +31,7 @@ export async function createJob(input: CreateJobInput): Promise<Job> {
   form.append("lang", input.lang);
   if (input.title) form.append("title", input.title);
   if (input.author) form.append("author", input.author);
+  form.append("formats", input.formats.join(","));
   const res = await check(await fetch("/api/jobs", { method: "POST", body: form }));
   return res.json();
 }

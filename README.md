@@ -1,9 +1,9 @@
 # book-library
 
-Turns scanned PDF books into reflowable `.epub`/`.mobi` for the Kindle app.
+Turns scanned PDF books into reflowable `.epub`/`.mobi`/`.azw3` for the Kindle app.
 Use it as a local web app (Docker or dev servers) or straight from the CLI.
 
-Pipeline: OCR (`ocrmypdf`/Tesseract) → cleaned Markdown → HTML → `.epub`/`.mobi` (`calibre`).
+Pipeline: OCR (`ocrmypdf`/Tesseract) → cleaned Markdown → HTML → `.epub`/`.mobi`/`.azw3` (`calibre`).
 Going through Markdown instead of feeding the scanned PDF straight into calibre gives
 control over de-hyphenation, running-header/page-number removal, and chapter/heading
 detection — raw PDF-to-EPUB conversion of an OCR'd scan otherwise keeps that junk inline.
@@ -15,8 +15,11 @@ docker compose up --build
 ```
 
 Open http://127.0.0.1:8000 — drop in a PDF, pick the language, optionally set
-title/author, and download the EPUB/MOBI when the stage checklist finishes.
-Outputs also land on the host under `data/jobs/<job-id>/`.
+title/author, choose which output formats to build (checkboxes for EPUB, MOBI,
+AZW3 — EPUB and AZW3 are checked by default, at least one is required), and
+download the selected format(s) when the stage checklist finishes. Only the
+formats you picked are built, so the stage checklist and the download list
+vary from run to run. Outputs also land on the host under `data/jobs/<job-id>/`.
 
 Notes:
 
@@ -70,7 +73,7 @@ Drop the source PDF in `books/`, then:
 ```
 
 - `lang` — Tesseract/calibre language code, default `spa` (e.g. `eng`, `fra`, `por`)
-- `author` — optional, sets the EPUB/MOBI author metadata
+- `author` — optional, sets the EPUB/MOBI/AZW3 author metadata
 
 Output lands in `output/<file-slug>/`:
 
@@ -81,6 +84,12 @@ Output lands in `output/<file-slug>/`:
 | `book.html` | rendered from `book.md`, feeds into calibre              |
 | `book.epub` | final reflowable EPUB                                    |
 | `book.mobi` | final reflowable MOBI, for the Kindle app                 |
+| `book.azw3` | final reflowable AZW3, for the Kindle app                 |
+
+`scripts/convert.sh` always builds all three formats. The web app instead lets
+you pick a subset via the Formats checkboxes, so `book.epub`/`book.mobi`/`book.azw3`
+are each produced only if that format was selected for the job — the stage
+checklist and the downloadable files reflect whichever subset you chose.
 
 A full run on a ~200-page scan takes roughly 20-30 minutes, almost all of it OCR.
 
@@ -99,13 +108,14 @@ A full run on a ~200-page scan takes roughly 20-30 minutes, almost all of it OCR
 This is a heuristic, not a layout parser — it won't be perfect on every scan. Residual
 OCR letter-swaps (e.g. Tesseract misreading old typefaces) aren't something this script
 can fix; check `book.md` for a given book if the source is unusual (columns, heavy
-illustrations, blackletter type) and hand-edit before re-running the HTML/epub/mobi
+illustrations, blackletter type) and hand-edit before re-running the HTML/epub/mobi/azw3
 steps:
 
 ```bash
 /usr/bin/python3 scripts/render_ebook.py output/<slug>/book.md output/<slug>/book.html --lang <lang>
 ebook-convert output/<slug>/book.html output/<slug>/book.epub --title "..." --authors "..." --language <lang> --level1-toc "//h:h2" --use-auto-toc
 ebook-convert output/<slug>/book.html output/<slug>/book.mobi --title "..." --authors "..." --language <lang> --level1-toc "//h:h2" --use-auto-toc
+ebook-convert output/<slug>/book.html output/<slug>/book.azw3 --title "..." --authors "..." --language <lang> --level1-toc "//h:h2" --use-auto-toc
 ```
 
 That skips the ~20-minute OCR pass and only re-runs the fast steps.

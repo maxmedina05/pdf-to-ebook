@@ -9,6 +9,7 @@ interface Props {
 const LABELS: Record<string, string> = {
   "book.epub": "EPUB",
   "book.mobi": "MOBI",
+  "book.azw3": "AZW3",
   "book.md": "Markdown",
 };
 

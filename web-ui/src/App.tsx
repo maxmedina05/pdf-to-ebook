@@ -35,12 +35,12 @@ export default function App() {
   }, [job]);
 
   const submit = useCallback(
-    async (lang: string, title: string, author: string) => {
+    async (lang: string, title: string, author: string, formats: string[]) => {
       if (!file) return;
       setSubmitting(true);
       setBanner(null);
       try {
-        setJob(await createJob({ file, lang, title, author }));
+        setJob(await createJob({ file, lang, title, author, formats }));
       } catch (err) {
         setBanner(err instanceof Error ? err.message : "Upload failed");
       } finally {
@@ -74,7 +74,7 @@ export default function App() {
         <h1>
           pdf<span className="accent">→</span>ebook
         </h1>
-        <p>Scanned PDF in, reflowable EPUB &amp; MOBI out.</p>
+        <p>Scanned PDF in, reflowable EPUB, MOBI &amp; AZW3 out.</p>
       </header>
 
       {banner && (

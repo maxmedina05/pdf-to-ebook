@@ -10,12 +10,12 @@ from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import jobs, langs
+from . import jobs, langs, pipeline
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data")).resolve()
 WEB_DIST = Path(__file__).resolve().parent.parent / "web-ui" / "dist"
 
-DOWNLOADABLE = {"book.epub", "book.mobi", "book.md"}
+DOWNLOADABLE = {"book.epub", "book.mobi", "book.azw3", "book.md"}
 
 app = FastAPI(title="pdf-to-ebook")
 
@@ -41,12 +41,18 @@ async def create_job(
     lang: str = Form(...),
     title: str | None = Form(None),
     author: str | None = Form(None),
+    formats: str = Form(...),
 ) -> dict:
     iso = langs.iso_for(lang)
     if iso is None:
         raise HTTPException(400, f"Unsupported language: {lang!r}")
     if jobs.active_job() is not None:
         raise HTTPException(409, "A job is already running")
+
+    requested = {f.strip().lower() for f in formats.split(",") if f.strip()}
+    selected = [f for f in pipeline.FORMATS if f in requested]
+    if not selected:
+        raise HTTPException(400, "Select at least one output format")
 
     magic = await file.read(5)
     if magic[:5] != b"%PDF-":
@@ -59,6 +65,7 @@ async def create_job(
         iso_lang=iso,
         title=(title or "").strip() or None,
         author=(author or "").strip() or None,
+        formats=selected,
     )
     with (job.job_dir / "upload.pdf").open("wb") as out:
         out.write(magic)

@@ -46,7 +46,9 @@ class Job:
     job_dir: Path
     state: str = "queued"
     stage: int = 1
-    stages: list[str] = field(default_factory=lambda: ["pending"] * 5)
+    formats: list[str] = field(default_factory=lambda: list(pipeline.FORMATS))
+    stage_names: list[str] = field(default_factory=list)
+    stages: list[str] = field(default_factory=list)
     ocr_page: int | None = None
     ocr_total: int | None = None
     log_tail: deque[str] = field(default_factory=lambda: deque(maxlen=50))
@@ -56,12 +58,16 @@ class Job:
     cancel_requested: bool = False
     task: asyncio.Task | None = None
 
+    def __post_init__(self) -> None:
+        self.stage_names = pipeline.stage_names(self.formats)
+        self.stages = ["pending"] * len(self.stage_names)
+
     def to_dict(self) -> dict:
         files = []
         if self.state == "done":
             files = [
                 name
-                for name in ("book.epub", "book.mobi", "book.md")
+                for name in ("book.epub", "book.mobi", "book.azw3", "book.md")
                 if (self.job_dir / name).is_file()
             ]
         return {
@@ -69,7 +75,7 @@ class Job:
             "state": self.state,
             "stage": self.stage,
             "stages": list(self.stages),
-            "stage_names": pipeline.STAGE_NAMES,
+            "stage_names": list(self.stage_names),
             "ocr_page": self.ocr_page,
             "ocr_total": self.ocr_total,
             "title": self.title,
@@ -109,6 +115,7 @@ def create_job(
     iso_lang: str,
     title: str | None,
     author: str | None,
+    formats: list[str],
 ) -> Job:
     job_id = uuid.uuid4().hex[:12]
     job = Job(
@@ -120,6 +127,7 @@ def create_job(
         iso_lang=iso_lang,
         author=author or None,
         job_dir=data_dir / "jobs" / job_id,
+        formats=formats,
     )
     job.job_dir.mkdir(parents=True, exist_ok=True)
     jobs[job_id] = job
@@ -135,7 +143,7 @@ async def _run(job: Job) -> None:
     job.ocr_total = await pipeline.pdf_page_count(job.job_dir / "upload.pdf")
 
     commands = pipeline.stage_commands(
-        job.job_dir, job.tesseract_lang, job.iso_lang, job.title, job.author
+        job.job_dir, job.tesseract_lang, job.iso_lang, job.title, job.author, job.formats
     )
 
     for index, cmd in enumerate(commands):
@@ -161,7 +169,7 @@ async def _run(job: Job) -> None:
             returncode = await pipeline.run_stage(cmd, on_line, on_start)
         except OSError as exc:  # binary missing, etc.
             job.stages[index] = "error"
-            job.error = f"{pipeline.STAGE_NAMES[index]} failed to start: {exc}"
+            job.error = f"{job.stage_names[index]} failed to start: {exc}"
             job.state = "error"
             return
         finally:
@@ -174,7 +182,7 @@ async def _run(job: Job) -> None:
             job.stages[index] = "error"
             tail = "\n".join(list(job.log_tail)[-10:])
             job.error = (
-                f"{pipeline.STAGE_NAMES[index]} exited with code {returncode}\n{tail}"
+                f"{job.stage_names[index]} exited with code {returncode}\n{tail}"
             )
             job.state = "error"
             return
@@ -206,3 +214,8 @@ async def cancel(job: Job) -> None:
             await asyncio.wait_for(job.task, timeout=KILL_GRACE_SECONDS)
         except asyncio.TimeoutError:
             pass
+        except Exception as exc:  # crashed job task — don't propagate to the caller
+            if job.state not in TERMINAL:
+                job.state = "error"
+            if not job.error:
+                job.error = f"job task crashed: {exc}"

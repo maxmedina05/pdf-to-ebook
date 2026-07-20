@@ -2,8 +2,9 @@ services:
   pdf-to-ebook:
     build: .
     ports:
-      # Local-only bind: the app has no auth.
-      - "127.0.0.1:8000:8000"
+      # LAN bind on the host's IP only (no auth — trust the network).
+      # Reachable from other devices at http://192.168.0.163:8000
+      - "192.168.0.163:8000:8000"
     volumes:
       # Outputs visible on the host under data/jobs/<job-id>/
       - ./data:/data
