@@ -14,7 +14,7 @@ detection — raw PDF-to-EPUB conversion of an OCR'd scan otherwise keeps that j
 docker compose up --build
 ```
 
-Open http://127.0.0.1:8000 — drop in a PDF, pick the language, optionally set
+Open http://127.0.0.1:8002 — drop in a PDF, pick the language, optionally set
 title/author, choose which output formats to build (checkboxes for EPUB, MOBI,
 AZW3 — EPUB and AZW3 are checked by default, at least one is required), and
 download the selected format(s) when the stage checklist finishes. Only the
@@ -29,7 +29,33 @@ Notes:
 - Jobs are in-memory only: restarting the container clears `data/jobs/` and
   loses a running job. Download (or copy from `data/jobs/`) anything you want
   to keep.
-- The port is bound to `127.0.0.1` on purpose — the app has no auth.
+- Disk housekeeping: the large `ocr.pdf` intermediate is deleted as soon as a
+  job finishes, and finished job dirs are auto-swept once older than
+  `JOB_TTL_HOURS` (default `168` = 1 week; set it in `docker-compose.yml`).
+- Host binding is set by `LAN_BIND_IP` (from a git-ignored `.env`, default
+  `0.0.0.0` = all interfaces). The app has **no auth** — only expose it on a
+  trusted LAN.
+
+## Deploy to a Raspberry Pi
+
+`deploy.sh` pushes the app to a pi (or any Docker host) and keeps it running.
+It is idempotent — the first run deploys, later runs update. Config lives in a
+git-ignored `.env`:
+
+```bash
+cp .env.example .env      # then fill it in:
+#   DEPLOY_HOST   ssh-config alias or user@ip of the pi
+#   DEPLOY_DIR    where the app lives on the pi, e.g. /opt/pdf-to-ebook
+#   LAN_BIND_IP   IP the app binds to on the pi (0.0.0.0 = all interfaces)
+./deploy.sh
+```
+
+It rsyncs the source (excluding data/build artifacts), ensures the bind-mounted
+`data/` dir is owned by the container's `app` user (uid 1000), then runs
+`docker compose up -d --build` on the pi. Requires Docker + `docker compose` on
+the pi and key-based ssh access via `DEPLOY_HOST`. Re-run `./deploy.sh` any time
+to ship an update. `restart: unless-stopped` keeps the container up across
+reboots.
 
 ## Web app (local dev)
 
