@@ -3,12 +3,16 @@ services:
     build: .
     ports:
       # LAN bind on the host's IP only (no auth — trust the network).
-      # Reachable from other devices at http://192.168.0.163:8000
-      - "192.168.0.163:8000:8000"
+      # LAN_BIND_IP comes from .env (git-ignored); defaults to all interfaces.
+      # Reachable from other devices at http://<LAN_BIND_IP>:8000
+      - "${LAN_BIND_IP:-0.0.0.0}:8002:8000"
     volumes:
       # Outputs visible on the host under data/jobs/<job-id>/
       - ./data:/data
+    environment:
+      # Finished jobs are auto-deleted once older than this. Default 168h = 1 week.
+      JOB_TTL_HOURS: "168"
     restart: unless-stopped
     # OCR is CPU-bound and uses all available cores; uncomment to cap:
-    # cpus: "4"
-    # mem_limit: 4g
+    cpus: "4"
+    mem_limit: 4G

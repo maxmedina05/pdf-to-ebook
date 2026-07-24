@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -21,8 +22,9 @@ app = FastAPI(title="pdf-to-ebook")
 
 
 @app.on_event("startup")
-def startup() -> None:
+async def startup() -> None:
     jobs.wipe_job_dirs(DATA_DIR)
+    asyncio.create_task(jobs.sweep_old_jobs())
 
 
 @app.get("/api/health")

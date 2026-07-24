@@ -7,6 +7,7 @@ persistence — a restart loses the running job and wipes old job dirs.
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shutil
 import time
@@ -19,6 +20,11 @@ from . import pipeline
 
 TERMINAL = {"done", "error", "cancelled"}
 KILL_GRACE_SECONDS = 5
+
+# Finished job dirs are swept once older than this. HDD housekeeping for the pi:
+# outputs stay available for a while, then the whole dir goes.
+JOB_TTL_SECONDS = float(os.environ.get("JOB_TTL_HOURS", "168")) * 3600  # 168h = 1 week
+SWEEP_INTERVAL_SECONDS = 3600  # hourly
 
 # ocrmypdf -v1 log lines lead with the page number being processed
 _OCR_PAGE_RE = re.compile(r"^\s*(\d+)\s")
@@ -205,6 +211,10 @@ async def _run(job: Job) -> None:
         shutil.rmtree(job.job_dir, ignore_errors=True)
         return
 
+    # Drop the OCR intermediate — it's the biggest file in the dir and useless
+    # once the ebooks are built. Outputs and the source upload stay.
+    (job.job_dir / "ocr.pdf").unlink(missing_ok=True)
+
     job.state = "done"
 
 
@@ -229,3 +239,14 @@ async def cancel(job: Job) -> None:
                 job.state = "error"
             if not job.error:
                 job.error = f"job task crashed: {exc}"
+
+
+async def sweep_old_jobs() -> None:
+    """Background loop: delete finished job dirs older than JOB_TTL_SECONDS."""
+    while True:
+        await asyncio.sleep(SWEEP_INTERVAL_SECONDS)
+        cutoff = time.time() - JOB_TTL_SECONDS
+        for job_id, job in list(jobs.items()):
+            if job.state in TERMINAL and job.created_at < cutoff:
+                shutil.rmtree(job.job_dir, ignore_errors=True)
+                del jobs[job_id]

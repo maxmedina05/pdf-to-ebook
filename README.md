@@ -1,4 +1,4 @@
-# book-library
+# pdf-to-ebook
 
 Turns scanned PDF books into reflowable `.epub`/`.mobi`/`.azw3` for the Kindle app.
 Use it as a local web app (Docker or dev servers) or straight from the CLI.

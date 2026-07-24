@@ -5,6 +5,9 @@ books/
 __pycache__/
 *.pyc
 
+# Secrets / local config
+.env
+
 # Web app runtime + build
 data/
 web-ui/node_modules/
