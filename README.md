@@ -57,6 +57,45 @@ the pi and key-based ssh access via `DEPLOY_HOST`. Re-run `./deploy.sh` any time
 to ship an update. `restart: unless-stopped` keeps the container up across
 reboots.
 
+## Network access (LAN, Tailscale, custom domains)
+
+With `LAN_BIND_IP=0.0.0.0` (the default), Docker publishes port 8002 on
+*every* interface on the pi, so both of these already work with no extra
+setup:
+
+- **LAN IP** — `http://<pi-LAN-ip>:8002` (e.g. `http://192.168.0.163:8002`)
+- **Tailscale IP** — `http://<pi-tailscale-ip>:8002` (the `100.x.x.x`
+  address from `tailscale status` on the pi), reachable from any device on
+  your tailnet
+
+If `LAN_BIND_IP` is pinned to a single IP instead, only that one interface
+gets the port — set it back to `0.0.0.0` if either of the above stops
+working.
+
+On top of that, two "domain" options:
+
+- **Local domain (`maxlocalcloud`)** — no local DNS server needed: add a
+  line to `/etc/hosts` on each device that should use the name (on
+  macOS/Linux, `/etc/hosts`; on Windows,
+  `C:\Windows\System32\drivers\etc\hosts`):
+
+  ```
+  192.168.0.163  maxlocalcloud
+  ```
+
+  (use the pi's actual LAN IP). Then browse to `http://maxlocalcloud:8002`.
+  Repeat on every device that needs it — there's no central DNS here, so a
+  change to the pi's IP means updating each device's hosts file.
+
+- **Tailscale domain, no port, HTTPS** — set `ENABLE_TAILSCALE_SERVE=true`
+  in `.env` and re-run `./deploy.sh`. This runs `tailscale serve` on the pi,
+  which proxies `:443` to the app and gives every tailnet device a clean,
+  TLS-secured URL: `https://<device-name>.<tailnet-name>.ts.net` (find the
+  exact hostname with `tailscale status` or the Tailscale admin console).
+  Requires `tailscale up` already run on the pi, plus MagicDNS and HTTPS
+  certs enabled for your tailnet in the admin console. This URL is reachable
+  only from tailnet devices, not the plain LAN.
+
 ## Web app (local dev)
 
 Backend (needs the CLI requirements below installed, plus Python deps):

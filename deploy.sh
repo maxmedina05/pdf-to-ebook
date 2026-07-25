@@ -54,4 +54,10 @@ ssh -t "${DEPLOY_HOST}" "test -w ${DEPLOY_DIR}/data 2>/dev/null || sudo install 
 echo "→ Building and starting container..."
 ssh "${DEPLOY_HOST}" "cd ${DEPLOY_DIR} && docker compose up -d --build"
 
+# ── optional: expose a clean HTTPS URL over the tailnet ────────────────────
+if [[ "${ENABLE_TAILSCALE_SERVE:-false}" == "true" ]]; then
+  echo "→ Configuring tailscale serve (https://<device>.<tailnet>.ts.net -> :8002)..."
+  ssh "${DEPLOY_HOST}" "sudo tailscale serve --bg --https=443 http://127.0.0.1:8002"
+fi
+
 echo "✓ Deployed. Logs: ssh ${DEPLOY_HOST} 'cd ${DEPLOY_DIR} && docker compose logs -f'"
